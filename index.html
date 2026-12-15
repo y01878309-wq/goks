@@ -442,6 +442,7 @@ function ensureChat(key,peerUid,prof){
  let c=byKey[key];
  if(!c){c={id:++uid,name:(prof&&(prof.name||prof.phone))||'مستخدم',c:uid%6,on:false,un:0,m:[],real:{key,peer:peerUid},_mm:{}};byKey[key]=c;C.unshift(c)}
  else if(prof&&prof.name)c.name=prof.name;
+ if(prof&&prof.phone)c.phone=prof.phone;
  return c;
 }
 async function markRead(c){
@@ -501,11 +502,17 @@ send=async function(t,img,x){
  catch(e){c.m.splice(c.m.indexOf(m),1);delete c._mm[mid];msgs();renderPane();toast('تعذر إرسال الرسالة، تأكد من الإنترنت')}
 };
 
+/* ---- زر فتح المحادثة في واتساب الرسمي ---- */
+$('#mm').insertAdjacentHTML('beforebegin',"<button class='ic' id='wab' title='فتح في واتساب الرسمي' style='display:none'>🟢</button>");
+$('#wab').onclick=()=>{const c=cur();if(c&&c.phone)window.open('https://wa.me/'+norm(c.phone),'_blank','noopener')};
+const _hh=hdr;hdr=function(){_hh();const c=cur();const b=$('#wab');if(b)b.style.display=c&&c.phone?'grid':'none'};
+
 /* ---- محادثة جديدة برقم مسجل ---- */
 const fab=$('#fab'),_fo=fab.onclick;
 fab.onclick=()=>{
- mod(`<h3>محادثة جديدة</h3><input id="np" dir="ltr" inputmode="tel" placeholder="رقم مسجل في التطبيق: +20 101 234 5678"><button class="go" id="nk2">بدء المحادثة</button><div class="mi" id="nd">👥 مجموعة أو قائمة بث (تجريبية محلية)</div>`);
+ mod(`<h3>محادثة جديدة</h3><input id="np" dir="ltr" inputmode="tel" placeholder="رقم مسجل في التطبيق: +20 101 234 5678"><button class="go" id="nk2">بدء المحادثة</button><button class="go" id="nw" style="background:#25d366">🟢 فتح في واتساب الرسمي (wa.me)</button><p class="sub">الزر الأخضر بيفتح واتساب الرسمي على الرقم ده (حتى لو مش مسجل هنا) وانت بتبعت من هناك.</p><div class="mi" id="nd">👥 مجموعة أو قائمة بث (تجريبية محلية)</div>`);
  $('#nd').onclick=()=>{$('#mod').classList.remove('on');_fo&&_fo()};
+ $('#nw').onclick=()=>{const d=norm($('#np').value);if(d.length<8)return toast('أدخل رقماً صحيحاً مع رمز الدولة');window.open('https://wa.me/'+d,'_blank','noopener')};
  $('#nk2').onclick=async()=>{
   const d=norm($('#np').value);if(d.length<8)return toast('أدخل رقماً صحيحاً');
   try{
