@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 
 <title>Goks Gold</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -130,7 +130,7 @@ function renderPane(){
  const p=$('#pane');
  if(S.tab==='chats'){
   const list=C.filter(c=>c.name.includes(S.q));
-  p.innerHTML=`<div class="search"><input id="q" placeholder="ابحث أو ابدأ محادثة" value="${esc(S.q)}"></div>`+list.map(c=>{const l=c.m[c.m.length-1];
+  p.innerHTML=`<div class="search"><input id="q" placeholder="ابحث أو ابدأ محادثة" value="${esc(S.q)}"></div>`+list.map(c=>{const l=c.m[c.m.length-1]||{h:'',t:'',o:0};
    return `<div class="row ${S.cur===c.id?'on':''}" data-id="${c.id}">${av(c)}<div class="rb"><div class="r1"><b>${esc(c.name)}</b><small>${esc(l.h)}</small></div><div class="r2"><span class="p">${l.o&&!l.d?tick(l.s)+' ':''}${l.d?'🚫 تم حذف هذه الرسالة':l.i?'📷 صورة':esc(l.t)}</span>${c.un?`<span class="badge">${c.un}</span>`:''}</div></div></div>`}).join('');
   const q=$('#q');q.oninput=()=>{S.q=q.value;const pos=q.selectionStart;renderPane();const n=$('#q');n.focus();n.setSelectionRange(pos,pos)};
   p.querySelectorAll('.row').forEach(r=>r.onclick=()=>openChat(+r.dataset.id));
@@ -360,5 +360,165 @@ renderTabs();renderPane();
 </script>
 
 
+
+<style>html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}</style>
+<script>
+/* منع التصغير والتكبير (pinch / double-tap / Ctrl+عجلة) */
+['gesturestart','gesturechange','gestureend'].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault()},{passive:false})});
+document.addEventListener('touchmove',function(e){if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
+document.addEventListener('wheel',function(e){if(e.ctrlKey)e.preventDefault()},{passive:false});
+document.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&['+','-','=','0'].indexOf(e.key)>-1)e.preventDefault()});
+</script>
+<script>
+/* ☁️ طبقة Firebase: حسابات حقيقية (رقم + كلمة سر) ورسائل حقيقية بين المستخدمين */
+(async function(){
+const CFG={apiKey:'AIzaSyDyAkSDtQ64UIOKUc-k8dGHQTdoHNXkk30',authDomain:'rji3-7b3ec.firebaseapp.com',databaseURL:'https://rji3-7b3ec-default-rtdb.firebaseio.com',projectId:'rji3-7b3ec',storageBucket:'rji3-7b3ec.firebasestorage.app',messagingSenderId:'408640334874',appId:'1:408640334874:web:fe0a33ab547b28e30675a3'};
+const B='https://www.gstatic.com/firebasejs/11.0.2/';
+const box=$('#login .box');
+box.innerHTML=`<h2 style="color:#fbbf24">واتساب الذهبي (Goks Gold)</h2><p class="sub">سجّل أو ادخل برقم هاتفك وكلمة سر</p>
+<div id="ls1" style="display:flex;flex-direction:column;gap:12px"><input id="ph" dir="ltr" inputmode="tel" placeholder="+20 101 234 5678"><input id="pw" type="password" dir="ltr" placeholder="كلمة السر (6 أحرف على الأقل)"><button class="go" id="lsend">دخول / إنشاء حساب</button></div>
+<div id="ls2" style="display:none;flex-direction:column;gap:12px"><p class="sub">رقم جديد! اكتب اسمك اللي هيظهر للناس</p><input id="nm" placeholder="اسمك"><button class="go" id="lok">إنشاء الحساب</button></div>
+<p id="lerr" class="sub" style="color:#e53935;min-height:18px"></p>`;
+const err=t=>{$('#lerr').textContent=t||''};
+let fa,fu,fd;
+try{
+ const [a,u,d]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-database.js')]);
+ fa=a;fu=u;fd=d;
+}catch(e){err('تعذر تحميل Firebase، تأكد من الإنترنت ثم حدّث الصفحة');return}
+const app=fa.initializeApp(CFG),auth=fu.getAuth(app),db=fd.getDatabase(app);
+const {ref,get,set,update,onValue}=fd;
+const norm=r=>{let d=String(r||'').replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(d.startsWith('200'))d='20'+d.slice(3);else if(d.startsWith('0')&&d.length===11)d='20'+d.slice(1);return d};
+const emailOf=d=>d+'@goks.app';
+const emsg=e=>{const c=e&&e.code;return c==='auth/wrong-password'||c==='auth/invalid-credential'?'كلمة السر غلط':c==='auth/weak-password'?'كلمة السر ضعيفة (6 أحرف على الأقل)':c==='auth/network-request-failed'?'مفيش إنترنت':c==='auth/operation-not-allowed'?'فعّل Email/Password في Firebase Authentication':c==='auth/too-many-requests'?'محاولات كتير، استنى شوية':'حصل خطأ: '+(c||(e&&e.message)||'')};
+let me=null,myProf=null,unsubs=[],pend=null;
+const keyOf=(a,b)=>[a,b].sort().join('_');
+const stop=()=>{unsubs.forEach(f=>{try{f()}catch(_){}});unsubs=[]};
+const beep=()=>{if(!S.nSound)return;try{const x=new (window.AudioContext||window.webkitAudioContext)(),o=x.createOscillator(),g=x.createGain();o.connect(g);g.connect(x.destination);o.frequency.value=880;g.gain.value=.08;o.start();setTimeout(()=>{o.stop();x.close()},130)}catch(_){}};
+
+/* ---- تسجيل الدخول ---- */
+async function enter(p){
+ myProf=p;S.pname=p.name||S.pname;S.about=p.about||S.about;
+ $('#login').classList.remove('on');err('');
+ C.splice(0,C.length,...C.filter(c=>c.ai));
+ renderPane();toast('مرحباً '+S.pname);
+ startSync();
+}
+$('#lsend').onclick=async()=>{
+ err('');const ph=$('#ph').value,pw=$('#pw').value,d=norm(ph);
+ if(d.length<8)return err('أدخل رقماً صحيحاً مع رمز الدولة');
+ if(pw.length<6)return err('كلمة السر 6 أحرف أو أرقام على الأقل');
+ $('#lsend').disabled=true;
+ try{
+  try{await fu.createUserWithEmailAndPassword(auth,emailOf(d),pw);pend={ph,d};$('#ls1').style.display='none';$('#ls2').style.display='flex';return}
+  catch(e){if(e.code!=='auth/email-already-in-use')throw e}
+  await fu.signInWithEmailAndPassword(auth,emailOf(d),pw);   // onAuthStateChanged يكمل
+ }catch(e){err(emsg(e))}finally{$('#lsend').disabled=false}
+};
+$('#lok').onclick=async()=>{
+ const name=$('#nm').value.trim();if(!name)return err('اكتب اسمك');
+ const u=auth.currentUser;if(!u)return err('انتهت الجلسة، ادخل تاني');
+ const d=(pend&&pend.d)||norm((u.email||'').split('@')[0]);
+ const prof={name,about:'مرحباً، أنا أستخدم واتساب',phone:(pend&&pend.ph)||('+'+d),digits:d};
+ $('#lok').disabled=true;
+ try{await set(ref(db,'users/'+u.uid),prof);await set(ref(db,'phones/'+d),u.uid);me=u.uid;await enter(prof)}
+ catch(e){err(emsg(e))}finally{$('#lok').disabled=false}
+};
+fu.onAuthStateChanged(auth,async u=>{
+ stop();
+ if(!u){me=null;myProf=null;C.splice(0,C.length,...C.filter(c=>!c.real));S.cur=null;try{$('#back').click()}catch(_){}
+  $('#ls1').style.display='flex';$('#ls2').style.display='none';$('#login').classList.add('on');renderPane();return}
+ me=u.uid;
+ try{const s=await get(ref(db,'users/'+u.uid));
+  if(s.exists())enter(s.val());
+  else{$('#ls1').style.display='none';$('#ls2').style.display='flex';$('#login').classList.add('on')}
+ }catch(e){err(emsg(e))}
+});
+$('#thm').insertAdjacentHTML('beforebegin',"<button class='ic' id='out' title='تسجيل الخروج'>🚪</button>");
+$('#out').onclick=()=>{if(confirm('تسجيل الخروج من الحساب؟'))fu.signOut(auth)};
+
+/* ---- المحادثات الحقيقية ---- */
+const byKey={};
+function ensureChat(key,peerUid,prof){
+ let c=byKey[key];
+ if(!c){c={id:++uid,name:(prof&&(prof.name||prof.phone))||'مستخدم',c:uid%6,on:false,un:0,m:[],real:{key,peer:peerUid},_mm:{}};byKey[key]=c;C.unshift(c)}
+ else if(prof&&prof.name)c.name=prof.name;
+ return c;
+}
+async function markRead(c){
+ if(!c||!c.real||!c._peerMsgs)return;
+ const ups={};c._peerMsgs.forEach(x=>{if(x.s!=='r')ups[`messages/${c.real.key}/${x.id}/s`]='r'});
+ if(Object.keys(ups).length)try{await update(ref(db),ups)}catch(_){}
+}
+function startSync(){
+ stop();
+ unsubs.push(onValue(ref(db,'userChats/'+me),snap=>{
+  const v=snap.exists()?snap.val():{};
+  Object.keys(v).forEach(async key=>{
+   if(byKey[key]&&byKey[key]._sub)return;
+   const peer=v[key].peer;let prof=null;
+   try{const s=await get(ref(db,'users/'+peer));prof=s.exists()?s.val():null}catch(_){}
+   const c=ensureChat(key,peer,prof);c._sub=1;
+   unsubs.push(onValue(ref(db,'messages/'+key),ms=>{
+    const o=ms.exists()?ms.val():{};
+    const list=Object.keys(o).map(id=>({...o[id],id})).sort((a,b)=>(a.ts||0)-(b.ts||0));
+    const prevCount=c.m.length;
+    c.m=list.map(x=>{const m=c._mm[x.id]||(c._mm[x.id]={id:++uid,cid:x.id});
+     Object.assign(m,{o:x.from===me?1:0,t:x.t||'',i:x.i,f:x.f,loc:x.loc,ct:x.ct,q:x.q,h:x.h||'',s:x.s||'s'});return m});
+    c._peerMsgs=list.filter(x=>x.from!==me);
+    const open=S.cur===c.id&&document.hasFocus()&&!document.hidden;
+    const ups={};
+    c._peerMsgs.forEach(x=>{const want=open?'r':'d';if(x.s!=='r'&&x.s!==want)ups[`messages/${key}/${x.id}/s`]=want});
+    if(Object.keys(ups).length)update(ref(db),ups).catch(()=>{});
+    const unread=c._peerMsgs.filter(x=>x.s!=='r').length;
+    const was=c.un;c.un=open?0:unread;
+    if(c.m.length>prevCount&&prevCount>0&&c.un>was)beep();
+    C.sort((a,b)=>(!!b.pin-!!a.pin));
+    if(S.cur===c.id){msgs();hdr()}renderPane();
+   }));
+  });
+ }));
+}
+const _oc=openChat;openChat=function(id){_oc(id);const c=C.find(x=>x.id==id);if(c&&c.real)markRead(c)};
+window.addEventListener('focus',()=>{const c=cur();if(c&&c.real)markRead(c)});
+
+/* ---- إرسال حقيقي ---- */
+const shrink=src=>new Promise(res=>{if(!/^data:image/.test(src)||src.length<350000)return res(src);const im=new Image();im.onload=()=>{const k=Math.min(1,1024/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);res(cv.toDataURL('image/jpeg',.7))};im.onerror=()=>res(src);im.src=src});
+const _sd=send;
+send=async function(t,img,x){
+ const c=cur();if(!c||!c.real)return _sd(t,img,x);
+ x=x||{};
+ if(c.blk)return toast('جهة الاتصال محظورة');
+ if(S.offline||c.noNet)return toast('الإنترنت مقطوع عن واتساب (من إعدادات الاتصال)');
+ if(x.v||x.p||(!t&&!img&&!x.f&&!x.loc&&!x.ct))return toast('الرسائل الصوتية والاستطلاعات مش متاحة في المحادثات الحقيقية');
+ const mid='m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+ const data={from:me,ts:Date.now(),t:t||'',h:now(),s:'s'};
+ if(img)data.i=await shrink(img);
+ if(x.f)data.f=x.f;if(x.loc)data.loc=x.loc;if(x.ct)data.ct=x.ct;
+ if(S.reply){data.q={n:S.reply.n,t:S.reply.t};S.reply=null;const rb=$('#rbar');if(rb)rb.style.display='none'}
+ const m=c._mm[mid]={id:++uid,cid:mid,o:1,t:data.t,i:data.i,f:data.f,loc:data.loc,ct:data.ct,q:data.q,h:data.h,s:'p'};
+ c.m.push(m);msgs();renderPane();
+ try{await set(ref(db,`messages/${c.real.key}/${mid}`),data)}
+ catch(e){c.m.splice(c.m.indexOf(m),1);delete c._mm[mid];msgs();renderPane();toast('تعذر إرسال الرسالة، تأكد من الإنترنت')}
+};
+
+/* ---- محادثة جديدة برقم مسجل ---- */
+const fab=$('#fab'),_fo=fab.onclick;
+fab.onclick=()=>{
+ mod(`<h3>محادثة جديدة</h3><input id="np" dir="ltr" inputmode="tel" placeholder="رقم مسجل في التطبيق: +20 101 234 5678"><button class="go" id="nk2">بدء المحادثة</button><div class="mi" id="nd">👥 مجموعة أو قائمة بث (تجريبية محلية)</div>`);
+ $('#nd').onclick=()=>{$('#mod').classList.remove('on');_fo&&_fo()};
+ $('#nk2').onclick=async()=>{
+  const d=norm($('#np').value);if(d.length<8)return toast('أدخل رقماً صحيحاً');
+  try{
+   const s=await get(ref(db,'phones/'+d));
+   if(!s.exists())return toast('الرقم ده مش مسجل في التطبيق');
+   const peer=s.val();if(peer===me)return toast('ده رقمك إنت');
+   const ps=await get(ref(db,'users/'+peer)),prof=ps.exists()?ps.val():null,key=keyOf(me,peer);
+   await update(ref(db),{[`userChats/${me}/${key}`]:{peer},[`userChats/${peer}/${key}`]:{peer:me}});
+   const c=ensureChat(key,peer,prof);$('#mod').classList.remove('on');S.tab='chats';renderTabs();openChat(c.id);
+  }catch(e){toast('تعذر البحث، تأكد من الإنترنت')}
+ };
+};
+})();
+</script>
 
 </body></html>
