@@ -768,6 +768,15 @@ function startExtras(){
 function quiet(){if(!PAR.qs||!PAR.qe)return false;const n=new Date(),m=n.getHours()*60+n.getMinutes(),f=t=>{const a=t.split(':');return +a[0]*60+ +a[1]};const a=f(PAR.qs),b=f(PAR.qe);return a<=b?(m>=a&&m<b):(m>=a||m<b)}
 function resetAll(){Object.keys(byKey).forEach(k=>delete byKey[k]);Object.keys(stSubs).forEach(k=>delete stSubs[k]);Object.keys(stData).forEach(k=>delete stData[k]);Object.keys(CHS).forEach(k=>delete CHS[k]);chSubs={};DIR=null}
 })();
+/* ---------- تحديث تلقائي: لو نزلت نسخة جديدة على السيرفر التطبيق يعيد تحميل نفسه ---------- */
+(function(){
+ let h0=null,busy=0;
+ const hash=t=>{let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return h};
+ const get=async()=>{const r=await fetch('/?_v='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;return hash(await r.text())};
+ const idle=()=>{const mi=document.getElementById('mi');const call=document.getElementById('call');return !(mi&&mi.value.trim())&&!(call&&call.classList.contains('on'))&&!document.querySelector('#stv2')};
+ const check=async()=>{if(busy||document.hidden)return;busy=1;try{const h=await get();if(h0===null)h0=h;else if(h!==h0&&idle()){try{toast('فيه تحديث جديد… جاري التحديث ✨')}catch(_){}setTimeout(()=>location.reload(),1200)}}catch(_){}busy=0};
+ check();setInterval(check,180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+})();
 </script>
 
 </body></html>
