@@ -690,7 +690,7 @@ const _msS=msgs;msgs=function(){_msS();const c=cur();if(!c)return;document.query
 
 /* ---------- Goks AI حقيقي (Gemini عبر /api/ai) ---------- */
 async function aiAsk(c){
- const h=c.m.filter(m=>(m.t||'').trim()&&!m.d).slice(-12).map(m=>({role:m.o?'user':'model',text:m.t.slice(0,1500)}));
+ const h=c.m.filter(m=>(m.t||'').trim()&&!m.d&&!AIERR.test(m.t)).slice(-12).map(m=>({role:m.o?'user':'model',text:m.t.slice(0,1500)}));
  const tok=await auth.currentUser.getIdToken();
  const r=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({messages:h})});
  const j=await r.json().catch(()=>({}));
@@ -703,7 +703,7 @@ const _dlA=deliver;deliver=function(c,m){
  if(!c.ai||!me)return _dlA(c,m);
  setTimeout(()=>{m.s='d';c.id===S.cur&&msgs()},400);
  S.typing=c.id;hdr();
- aiAsk(c).catch(e=>'تعذر الرد دلوقتي 🙏 (السبب: '+String((e&&e.message)||e).slice(0,160)+')').then(t=>{m.s='r';S.typing=null;c.m.push({id:++uid,o:0,ai:1,h:now(),t});if(S.cur!==c.id)c.un++;if(S.cur===c.id){hdr();msgs()}renderPane()});
+ aiAsk(c).catch(e=>'تعذر الرد دلوقتي 🙏 (السبب: '+String((e&&e.message)||e).slice(0,160)+')').then(t=>{m.s='r';S.typing=null;c.m.push({id:++uid,o:0,ai:1,h:now(),t});if(S.cur!==c.id)c.un++;if(S.cur===c.id){hdr();msgs()}renderPane();aiSave()});
 };
 
 /* ---------- الإعدادات الناقصة (حسب صور واتساب الرسمي) ---------- */
@@ -759,8 +759,17 @@ function statusPane2(){
 }
 $('#fab2').onclick=statusCreate;$('#sfi').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!me)return;try{await postStatus({type:'image',i:await imgToData(await fileData(f),1080,.72)})}catch(_){toast('تعذر نشر الصورة')}};
 
+/* حفظ محادثة Goks AI عشان ما تضيعش (محليًا + Firebase لو القواعد مضافة) */
+const aiC=()=>C.find(c=>c.ai&&c.name==='Goks AI');
+let aiTm=0,aiLoaded=0;const AIERR=/^(تعذر الرد دلوقتي|المساعد لسه مش متفعّل|سجّل دخول تاني)/;
+function aiSave(){const c=aiC();if(!c||!me||!aiLoaded)return;clearTimeout(aiTm);aiTm=setTimeout(()=>{const m=c.m.filter(x=>(x.t||'').trim()&&!AIERR.test(x.t)).slice(-60).map(x=>({o:x.o?1:0,t:String(x.t).slice(0,2000),h:x.h||'',ts:x.ts||0}));try{localStorage.setItem('goks_ai_'+me,JSON.stringify(m))}catch(_){}set(ref(db,'aiChat/'+me),m.length?m:null).catch(()=>{})},600)}
+function aiApply(m){const c=aiC();if(!c||!Array.isArray(m)||!m.length)return;c.m=m.map(x=>({id:++uid,o:x.o?1:0,ai:x.o?0:1,h:x.h||'',t:x.t,...(x.o?{s:'r'}:{})}));c.un=0;if(S.cur===c.id){hdr();msgs()}renderPane()}
+async function aiLoad(){aiLoaded=0;try{const l=JSON.parse(localStorage.getItem('goks_ai_'+me)||'null');if(l)aiApply(l)}catch(_){}
+ try{const s=await get(ref(db,'aiChat/'+me));if(s.exists()){const v=s.val();const a=Array.isArray(v)?v:Object.values(v);const c=aiC();if(c&&a.length>=c.m.filter(x=>(x.t||'').trim()&&(x.o||x.ai)).length-1)aiApply(a)}}catch(_){}
+ aiLoaded=1}
+const _msAI=msgs;msgs=function(){_msAI();const c=cur();if(c&&c.ai)aiSave()};
 function startExtras(){
- subStore();subStatuses(me,'حالتي');
+ aiLoad();subStore();subStatuses(me,'حالتي');
  Object.keys(byKey).forEach(k=>{const c=byKey[k];subStatuses(c.real.peer,c.name)});
  unsubs.push(onValue(ref(db,'userChannels/'+me),s=>{const o=s.exists()?s.val():{};Object.keys(o).forEach(subChannel);Object.keys(chSubs).forEach(id=>{if(!o[id]){delete chSubs[id]}});if(S.tab==='status')renderPane()}));
 }

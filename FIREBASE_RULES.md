@@ -67,6 +67,12 @@
         ".write": "auth != null && auth.uid === $uid"
       }
     },
+    "aiChat": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
     "saved": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
