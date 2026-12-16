@@ -697,13 +697,13 @@ async function aiAsk(c){
  if(r.ok&&j.reply)return j.reply;
  if(j.error==='MISSING_KEY')return 'المساعد لسه مش متفعّل: صاحب التطبيق لازم يضيف مفتاح GEMINI_API_KEY في إعدادات Vercel.';
  if(r.status===401)return 'سجّل دخول تاني عشان أقدر أرد عليك.';
- throw new Error(j.error||r.status);
+ throw new Error((j.error||r.status)+(j.detail?' – '+j.detail:''));
 }
 const _dlA=deliver;deliver=function(c,m){
  if(!c.ai||!me)return _dlA(c,m);
  setTimeout(()=>{m.s='d';c.id===S.cur&&msgs()},400);
  S.typing=c.id;hdr();
- aiAsk(c).catch(()=>'مش قادر أوصل للإنترنت أو للخدمة دلوقتي، جرّب بعد شوية 🙏').then(t=>{m.s='r';S.typing=null;c.m.push({id:++uid,o:0,ai:1,h:now(),t});if(S.cur!==c.id)c.un++;if(S.cur===c.id){hdr();msgs()}renderPane()});
+ aiAsk(c).catch(e=>'تعذر الرد دلوقتي 🙏 (السبب: '+String((e&&e.message)||e).slice(0,160)+')').then(t=>{m.s='r';S.typing=null;c.m.push({id:++uid,o:0,ai:1,h:now(),t});if(S.cur!==c.id)c.un++;if(S.cur===c.id){hdr();msgs()}renderPane()});
 };
 
 /* ---------- الإعدادات الناقصة (حسب صور واتساب الرسمي) ---------- */

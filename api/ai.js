@@ -45,12 +45,17 @@ export default async function handler(req, res) {
       }),
     });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) return res.status(502).json({ error: 'gemini_' + r.status });
+    if (!r.ok) {
+      const msg = (j && j.error && j.error.message) ? String(j.error.message).slice(0, 300) : '';
+      console.error('gemini_error', r.status, msg);
+      return res.status(502).json({ error: 'gemini_' + r.status, detail: msg });
+    }
     const parts = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts;
     const text = parts ? parts.map((p) => p.text || '').join('').trim() : '';
-    if (!text) return res.status(502).json({ error: 'empty_reply' });
+    if (!text) { console.error('gemini_empty', JSON.stringify(j).slice(0, 300)); return res.status(502).json({ error: 'empty_reply' }); }
     return res.status(200).json({ reply: text });
   } catch (e) {
-    return res.status(502).json({ error: 'gemini_unreachable' });
+    console.error('gemini_unreachable', String(e).slice(0, 200));
+    return res.status(502).json({ error: 'gemini_unreachable', detail: String(e).slice(0, 200) });
   }
 }
