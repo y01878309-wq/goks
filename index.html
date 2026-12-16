@@ -134,7 +134,7 @@ const av=(c,cls='')=>`<div class="av ${cls}" style="background:${COL[c.c%6]}">${
 const tick=s=>s==='p'?'<span class="tk">🕓</span>':s==='s'?'<span class="tk">✓</span>':s==='d'?'<span class="tk">✓✓</span>':`<span class="tk ${S.hideTicks?'':'r'}">✓✓</span>`;
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.i);toast.i=setTimeout(()=>e.style.display='none',2500)}
 function renderTabs(){$('#tabs').innerHTML=TABS.map(([k,l])=>`<button class="${S.tab===k?'on':''}" data-k="${k}">${l}</button>`).join('');
- $('#tabs').onclick=e=>{const k=e.target.dataset.k;if(k){S.tab=k;renderTabs();renderPane()}}}
+ $('#tabs').onclick=e=>{const b=e.target.closest('[data-k]'),k=b&&b.dataset.k;if(k){S.tab=k;renderTabs();renderPane()}}}
 function renderPane(){
  const p=$('#pane');
  if(S.tab==='chats'){
