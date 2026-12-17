@@ -10,6 +10,8 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
+        // معطّل: التطبيق بيستخدم public/sw.js (شغال من غير نت) و public/manifest.webmanifest
+        disable: true,
         registerType: 'autoUpdate',
         includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icon.svg'],
         manifest: {
