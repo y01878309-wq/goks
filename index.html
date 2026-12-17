@@ -402,7 +402,7 @@ const {ref,get,set,update,onValue}=fd;
 const norm=r=>{let d=String(r||'').replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(d.startsWith('200'))d='20'+d.slice(3);else if(d.startsWith('0')&&d.length===11)d='20'+d.slice(1);return d};
 const emailOf=d=>d+'@goks.app';
 const emsg=e=>{const c=e&&e.code;return c==='auth/wrong-password'||c==='auth/invalid-credential'?'كلمة السر غلط':c==='auth/weak-password'?'كلمة السر ضعيفة (6 أحرف على الأقل)':c==='auth/network-request-failed'?'مفيش إنترنت':c==='auth/operation-not-allowed'?'فعّل Email/Password في Firebase Authentication':c==='auth/too-many-requests'?'محاولات كتير، استنى شوية':'حصل خطأ: '+(c||(e&&e.message)||'')};
-let me=null,myProf=null,unsubs=[],pend=null;
+let me=null,myProf=null,unsubs=[],pend=null;var wasOff=0;
 const keyOf=(a,b)=>[a,b].sort().join('_');
 const stop=()=>{unsubs.forEach(f=>{try{f()}catch(_){}});unsubs=[];resetAll()};
 const beep=()=>{if(!S.nSound||quiet())return;try{const x=new (window.AudioContext||window.webkitAudioContext)(),o=x.createOscillator(),g=x.createGain();o.connect(g);g.connect(x.destination);o.frequency.value=880;g.gain.value=.08;o.start();setTimeout(()=>{o.stop();x.close()},130)}catch(_){}};
@@ -413,7 +413,7 @@ async function enter(p){
  $('#login').classList.remove('on');err('');
  C.splice(0,C.length,...C.filter(c=>c.ai));
  renderPane();toast('مرحباً '+S.pname);
- startSync();startExtras();
+ startSync();startExtras();cacheSave();
 }
 $('#lsend').onclick=async()=>{
  err('');const ph=$('#ph').value,pw=$('#pw').value,d=norm(ph);
@@ -441,10 +441,13 @@ fu.onAuthStateChanged(auth,async u=>{
  if(!u){me=null;myProf=null;C.splice(0,C.length,...C.filter(c=>!c.real));S.cur=null;try{$('#back').click()}catch(_){}
   $('#ls1').style.display='flex';$('#ls2').style.display='none';$('#login').classList.add('on');renderPane();return}
  me=u.uid;
+ const cp=()=>{try{return JSON.parse(localStorage.getItem('goks_cache_'+u.uid)||'null')}catch(_){return null}};
+ const offStart=()=>{const d=cp();if(d&&d.prof){wasOff=1;enter(d.prof);cacheRestore();return true}return false};
+ if(!navigator.onLine&&offStart())return;
  try{const s=await get(ref(db,'users/'+u.uid));
   if(s.exists())enter(s.val());
   else{$('#ls1').style.display='none';$('#ls2').style.display='flex';$('#login').classList.add('on')}
- }catch(e){err(emsg(e))}
+ }catch(e){if(!offStart())err(emsg(e))}
 });
 $('#thm').insertAdjacentHTML('beforebegin',"<button class='ic' id='out' title='تسجيل الخروج'>🚪</button>");
 $('#out').onclick=()=>{if(confirm('تسجيل الخروج من الحساب؟'))fu.signOut(auth)};
@@ -488,7 +491,7 @@ function startSync(){
     const was=c.un;c.un=open?0:unread;
     if(c.m.length>prevCount&&prevCount>0&&c.un>was)beep();
     C.sort((a,b)=>(!!b.pin-!!a.pin));
-    if(S.cur===c.id){msgs();hdr()}renderPane();
+    if(S.cur===c.id){msgs();hdr()}renderPane();cacheSave();
    }));
   });
  }));
@@ -503,6 +506,7 @@ send=async function(t,img,x){
  const c=cur();if(!c||!c.real)return _sd(t,img,x);
  x=x||{};
  if(c.blk)return toast('جهة الاتصال محظورة');
+ if(!navigator.onLine)return toast('الإرسال محتاج إنترنت — اتصل بالنت وجرّب تاني 📴');
  if(S.offline||c.noNet)return toast('الإنترنت مقطوع عن واتساب (من إعدادات الاتصال)');
  if(x.v||x.p||(!t&&!img&&!x.f&&!x.loc&&!x.ct))return toast('الرسائل الصوتية والاستطلاعات مش متاحة في المحادثات الحقيقية');
  const mid='m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -692,18 +696,33 @@ const _msS=msgs;msgs=function(){_msS();const c=cur();if(!c)return;document.query
 async function aiAsk(c){
  const h=c.m.filter(m=>(m.t||'').trim()&&!m.d&&!AIERR.test(m.t)).slice(-12).map(m=>({role:m.o?'user':'model',text:m.t.slice(0,1500)}));
  const tok=await auth.currentUser.getIdToken();
- const r=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({messages:h})});
+ const ctl=new AbortController();setTimeout(()=>ctl.abort(),25000);const r=await fetch('/api/ai',{signal:ctl.signal,method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({messages:h})});
  const j=await r.json().catch(()=>({}));
  if(r.ok&&j.reply)return j.reply;
  if(j.error==='MISSING_KEY')return 'المساعد لسه مش متفعّل: صاحب التطبيق لازم يضيف مفتاح GEMINI_API_KEY في إعدادات Vercel.';
  if(r.status===401)return 'سجّل دخول تاني عشان أقدر أرد عليك.';
  throw new Error((j.error||r.status)+(j.detail?' – '+j.detail:''));
 }
+/* مساعد محلي بيشتغل من غير نت */
+function aiLocal(t){
+ const q=String(t||'').trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[×x]/g,'*').replace(/÷/g,'/');
+ const nf=n=>Number(n).toLocaleString('ar-EG');
+ if(/^[\d\s+\-*/().]+$/.test(q)&&/\d/.test(q)){try{const v=Function('"use strict";return ('+q+')')();if(isFinite(v))return 'الناتج: '+nf(+v.toFixed(6))}catch(e){}}
+ if(/مرحب|سلام|أهلا|اهلا|هاي|ازيك|إزيك/.test(q))return 'أهلاً بيك! 👋 أنا في وضع من غير نت دلوقتي، بقدر أقولك الوقت أو التاريخ أو أحل عملية حسابية أو أحكيلك نكتة.';
+ if(/الساعة|الوقت/.test(q))return 'الساعة الآن '+now();
+ if(/التاريخ|النهاردة|اليوم/.test(q))return new Date().toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+ if(/نكتة|نكته/.test(q))return ['مبرمج دخل مطعم وطلب كوباية ماء، فقالوله: حاضر. فرد: لا، أنا قصدي bool.','واحد نسي الباسورد، فكتب: نسيت الباسورد. اتفتح الحساب.','قالوا للمبرمج: اطلع بره الصندوق. فقال: الـ scope مش بتاعي.'][Math.floor(Math.random()*3)];
+ if(/شكر/.test(q))return 'العفو، في أي وقت 🌹';
+ return 'مفيش إنترنت دلوقتي 📴 فمقدرش أجاوب على ده. لما النت يرجع هرد عليك بالذكاء الاصطناعي. لحد وقتها اسألني عن الوقت أو التاريخ أو عملية حسابية أو نكتة.';
+}
 const _dlA=deliver;deliver=function(c,m){
  if(!c.ai||!me)return _dlA(c,m);
  setTimeout(()=>{m.s='d';c.id===S.cur&&msgs()},400);
  S.typing=c.id;hdr();
- aiAsk(c).catch(e=>'تعذر الرد دلوقتي 🙏 (السبب: '+String((e&&e.message)||e).slice(0,160)+')').then(t=>{m.s='r';S.typing=null;c.m.push({id:++uid,o:0,ai:1,h:now(),t});if(S.cur!==c.id)c.un++;if(S.cur===c.id){hdr();msgs()}renderPane();aiSave()});
+ const local=()=>new Promise(r=>setTimeout(()=>r(aiLocal(m.t||'')),700));
+ const netErr=e=>{const g=String((e&&e.message)||e);return e instanceof TypeError||(e&&e.name==='AbortError')||/gemini_|empty_reply|auth_check|^5\d\d/.test(g)};
+ const ask=navigator.onLine?aiAsk(c).catch(e=>netErr(e)?local().then(t=>t+'\n\n(رد محلي بسيط — الذكاء الاصطناعي مش متاح دلوقتي)'):'تعذر الرد دلوقتي 🙏 (السبب: '+String((e&&e.message)||e).slice(0,160)+')'):local();
+ ask.then(t=>{m.s='r';S.typing=null;c.m.push({id:++uid,o:0,ai:1,h:now(),t});if(S.cur!==c.id)c.un++;if(S.cur===c.id){hdr();msgs()}renderPane();aiSave()});
 };
 
 /* ---------- الإعدادات الناقصة (حسب صور واتساب الرسمي) ---------- */
@@ -765,8 +784,16 @@ let aiTm=0,aiLoaded=0;const AIERR=/^(تعذر الرد دلوقتي|المساع
 function aiSave(){const c=aiC();if(!c||!me||!aiLoaded)return;clearTimeout(aiTm);aiTm=setTimeout(()=>{const m=c.m.filter(x=>(x.t||'').trim()&&!AIERR.test(x.t)).slice(-60).map(x=>({o:x.o?1:0,t:String(x.t).slice(0,2000),h:x.h||'',ts:x.ts||0}));try{localStorage.setItem('goks_ai_'+me,JSON.stringify(m))}catch(_){}set(ref(db,'aiChat/'+me),m.length?m:null).catch(()=>{})},600)}
 function aiApply(m){const c=aiC();if(!c||!Array.isArray(m)||!m.length)return;c.m=m.map(x=>({id:++uid,o:x.o?1:0,ai:x.o?0:1,h:x.h||'',t:x.t,...(x.o?{s:'r'}:{})}));c.un=0;if(S.cur===c.id){hdr();msgs()}renderPane()}
 async function aiLoad(){aiLoaded=0;try{const l=JSON.parse(localStorage.getItem('goks_ai_'+me)||'null');if(l)aiApply(l)}catch(_){}
+ aiLoaded=1;
  try{const s=await get(ref(db,'aiChat/'+me));if(s.exists()){const v=s.val();const a=Array.isArray(v)?v:Object.values(v);const c=aiC();if(c&&a.length>=c.m.filter(x=>(x.t||'').trim()&&(x.o||x.ai)).length-1)aiApply(a)}}catch(_){}
  aiLoaded=1}
+/* ---- شغال من غير نت: نسخة محفوظة من المحادثات + شريط "غير متصل" ---- */
+var cTm=0;
+function cacheSave(){if(!me)return;clearTimeout(cTm);cTm=setTimeout(()=>{try{const chats=Object.keys(byKey).slice(0,60).map(k=>{const c=byKey[k];return{key:k,peer:c.real.peer,name:c.name,phone:c.phone||'',m:c.m.slice(-30).map(x=>({o:x.o?1:0,h:x.h||'',s:x.s||'s',t:x.stk?'🏷 ملصق':(x.t||(x.i?'📷 صورة':(x.f?'📎 ملف':(x.loc?'📍 موقع':''))))}))}});localStorage.setItem('goks_cache_'+me,JSON.stringify({prof:myProf,chats,ts:Date.now()}))}catch(_){}},800)}
+function cacheRestore(){try{const d=JSON.parse(localStorage.getItem('goks_cache_'+me)||'null');if(!d)return false;(d.chats||[]).forEach(x=>{if(byKey[x.key])return;const c=ensureChat(x.key,x.peer,{name:x.name,phone:x.phone});c.m=x.m.map(y=>({id:++uid,o:y.o,t:y.t,h:y.h,s:y.s==='p'?'s':y.s}))});renderPane();return true}catch(_){return false}}
+{const b=document.createElement('div');b.id='offb';b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:#b26a00;color:#fff;text-align:center;font:12px sans-serif;padding:3px 6px;padding-top:calc(3px + env(safe-area-inset-top,0px));display:none;pointer-events:none';b.textContent='📴 غير متصل — بتشوف آخر نسخة محفوظة، والإرسال محتاج إنترنت';document.body.appendChild(b);
+ const up=()=>{b.style.display=navigator.onLine?'none':'block'};up();
+ addEventListener('offline',up);addEventListener('online',()=>{up();if(wasOff)location.reload()})}
 const _msAI=msgs;msgs=function(){_msAI();const c=cur();if(c&&c.ai)aiSave()};
 function startExtras(){
  aiLoad();subStore();subStatuses(me,'حالتي');
@@ -777,6 +804,7 @@ function startExtras(){
 function quiet(){if(!PAR.qs||!PAR.qe)return false;const n=new Date(),m=n.getHours()*60+n.getMinutes(),f=t=>{const a=t.split(':');return +a[0]*60+ +a[1]};const a=f(PAR.qs),b=f(PAR.qe);return a<=b?(m>=a&&m<b):(m>=a||m<b)}
 function resetAll(){Object.keys(byKey).forEach(k=>delete byKey[k]);Object.keys(stSubs).forEach(k=>delete stSubs[k]);Object.keys(stData).forEach(k=>delete stData[k]);Object.keys(CHS).forEach(k=>delete CHS[k]);chSubs={};DIR=null}
 })();
+try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('/sw.js').catch(()=>{})}catch(_){}
 /* ---------- تحديث تلقائي: لو نزلت نسخة جديدة على السيرفر التطبيق يعيد تحميل نفسه ---------- */
 (function(){
  let h0=null,busy=0;
