@@ -701,27 +701,30 @@ async function aiAsk(c){
  if(r.ok&&j.reply)return j.reply;
  if(j.error==='MISSING_KEY')return 'المساعد لسه مش متفعّل: صاحب التطبيق لازم يضيف مفتاح GEMINI_API_KEY في إعدادات Vercel.';
  if(r.status===401)return 'سجّل دخول تاني عشان أقدر أرد عليك.';
- throw new Error((j.error||r.status)+(j.detail?' – '+j.detail:''));
+ throw new Error(j.error||String(r.status));
 }
 /* مساعد محلي بيشتغل من غير نت */
 function aiLocal(t){
  const q=String(t||'').trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[×x]/g,'*').replace(/÷/g,'/');
  const nf=n=>Number(n).toLocaleString('ar-EG');
  if(/^[\d\s+\-*/().]+$/.test(q)&&/\d/.test(q)){try{const v=Function('"use strict";return ('+q+')')();if(isFinite(v))return 'الناتج: '+nf(+v.toFixed(6))}catch(e){}}
- if(/مرحب|سلام|أهلا|اهلا|هاي|ازيك|إزيك/.test(q))return 'أهلاً بيك! 👋 أنا في وضع من غير نت دلوقتي، بقدر أقولك الوقت أو التاريخ أو أحل عملية حسابية أو أحكيلك نكتة.';
+ if(/مرحب|سلام|أهلا|اهلا|هاي|ازيك|إزيك/.test(q))return 'أهلاً بيك! 👋 أقدر أقولك الوقت أو التاريخ أو أحل لك عملية حسابية أو أحكيلك نكتة.';
  if(/الساعة|الوقت/.test(q))return 'الساعة الآن '+now();
  if(/التاريخ|النهاردة|اليوم/.test(q))return new Date().toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
  if(/نكتة|نكته/.test(q))return ['مبرمج دخل مطعم وطلب كوباية ماء، فقالوله: حاضر. فرد: لا، أنا قصدي bool.','واحد نسي الباسورد، فكتب: نسيت الباسورد. اتفتح الحساب.','قالوا للمبرمج: اطلع بره الصندوق. فقال: الـ scope مش بتاعي.'][Math.floor(Math.random()*3)];
  if(/شكر/.test(q))return 'العفو، في أي وقت 🌹';
- return 'مفيش إنترنت دلوقتي 📴 فمقدرش أجاوب على ده. لما النت يرجع هرد عليك بالذكاء الاصطناعي. لحد وقتها اسألني عن الوقت أو التاريخ أو عملية حسابية أو نكتة.';
+ return null;
 }
+const mdClean=t=>String(t||'').replace(/\*\*(.+?)\*\*/gs,'$1').replace(/__(.+?)__/gs,'$1').replace(/`([^`]+)`/g,'$1').replace(/^\s{0,3}#{1,6}\s*/gm,'').replace(/^\s*[*-]\s+/gm,'• ').replace(/\*/g,'').trim();
 const _dlA=deliver;deliver=function(c,m){
  if(!c.ai||!me)return _dlA(c,m);
  setTimeout(()=>{m.s='d';c.id===S.cur&&msgs()},400);
  S.typing=c.id;hdr();
- const local=()=>new Promise(r=>setTimeout(()=>r(aiLocal(m.t||'')),700));
- const netErr=e=>{const g=String((e&&e.message)||e);return e instanceof TypeError||(e&&e.name==='AbortError')||/gemini_|empty_reply|auth_check|^5\d\d/.test(g)};
- const ask=navigator.onLine?aiAsk(c).catch(e=>netErr(e)?local().then(t=>t+'\n\n(رد محلي بسيط — الذكاء الاصطناعي مش متاح دلوقتي)'):'تعذر الرد دلوقتي 🙏 (السبب: '+String((e&&e.message)||e).slice(0,160)+')'):local();
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const fallback=async why=>{await wait(700);const l=aiLocal(m.t||'');if(l)return l;
+  return why==='off'?'مفيش إنترنت دلوقتي 📴 فمقدرش أجاوب على ده. لما النت يرجع هرد عليك بالذكاء الاصطناعي. لحد وقتها اسألني عن الوقت أو التاريخ أو عملية حسابية أو نكتة.':'الذكاء الاصطناعي مشغول شوية دلوقتي 🙏 ابعت رسالتك تاني بعد دقيقة.'};
+ const ask=navigator.onLine?aiAsk(c).then(mdClean).catch(e=>{const g=String((e&&e.message)||e);console.warn('goks-ai',g);
+  if(/MISSING_KEY|^401/.test(g))return g;return fallback(e instanceof TypeError||(e&&e.name==='AbortError')?'off':'busy')}):fallback('off');
  ask.then(t=>{m.s='r';S.typing=null;c.m.push({id:++uid,o:0,ai:1,h:now(),t});if(S.cur!==c.id)c.un++;if(S.cur===c.id){hdr();msgs()}renderPane();aiSave()});
 };
 
@@ -780,7 +783,7 @@ $('#fab2').onclick=statusCreate;$('#sfi').onchange=async e=>{const f=e.target.fi
 
 /* حفظ محادثة Goks AI عشان ما تضيعش (محليًا + Firebase لو القواعد مضافة) */
 const aiC=()=>C.find(c=>c.ai&&c.name==='Goks AI');
-let aiTm=0,aiLoaded=0;const AIERR=/^(تعذر الرد دلوقتي|المساعد لسه مش متفعّل|سجّل دخول تاني)/;
+let aiTm=0,aiLoaded=0;const AIERR=/^(تعذر الرد دلوقتي|المساعد لسه مش متفعّل|سجّل دخول تاني|الذكاء الاصطناعي مشغول|مفيش إنترنت دلوقتي)/;
 function aiSave(){const c=aiC();if(!c||!me||!aiLoaded)return;clearTimeout(aiTm);aiTm=setTimeout(()=>{const m=c.m.filter(x=>(x.t||'').trim()&&!AIERR.test(x.t)).slice(-60).map(x=>({o:x.o?1:0,t:String(x.t).slice(0,2000),h:x.h||'',ts:x.ts||0}));try{localStorage.setItem('goks_ai_'+me,JSON.stringify(m))}catch(_){}set(ref(db,'aiChat/'+me),m.length?m:null).catch(()=>{})},600)}
 function aiApply(m){const c=aiC();if(!c||!Array.isArray(m)||!m.length)return;c.m=m.map(x=>({id:++uid,o:x.o?1:0,ai:x.o?0:1,h:x.h||'',t:x.t,...(x.o?{s:'r'}:{})}));c.un=0;if(S.cur===c.id){hdr();msgs()}renderPane()}
 async function aiLoad(){aiLoaded=0;try{const l=JSON.parse(localStorage.getItem('goks_ai_'+me)||'null');if(l)aiApply(l)}catch(_){}
